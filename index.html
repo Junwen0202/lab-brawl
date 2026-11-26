@@ -71,6 +71,7 @@ canvas { width:100%; height:auto; display:block; }
 .rocket-state { font-variant-numeric:tabular-nums; }
 .rocket-state[data-ready="true"] { color:#ffd28b; }
 .roar-state { color:#ff9996; font-weight:700; font-variant-numeric:tabular-nums; }
+.follow-up-state { color:#8fefdb; font-weight:700; }
 .item-state[data-kind="mine"] { color:#ffbd73; }
 .item-state[data-kind="grenade"] { color:#bce986; }
 .item-state[data-kind=""] { display:none; }
@@ -176,57 +177,68 @@ const Brawl = (() => {
   const colors = ['#38e1dc', '#ff735e', '#d4a4ff', '#ffcd60'];
   const pulses = {
     arc: { speed: 950, life: 1.12, halfWidth: 34, halfHeight: 42, damage: 17, launch: 390, accent: '#75a7ff' },
-    droplet: { speed: 755, life: .74, halfWidth: 21, halfHeight: 26, damage: 6, launch: 140, accent: '#61eaff' },
-    resonance: { speed: 815, life: .96, halfWidth: 42, halfHeight: 45, damage: 20, launch: 440, accent: '#cf89ff' },
-    charged: { speed: 890, life: .96, halfWidth: 59, halfHeight: 56, damage: 26, launch: 565, accent: '#e2a0ff' },
+    blade: { speed: 1080, life: .41, halfWidth: 32, halfHeight: 43, damage: 21, launch: 445, accent: '#ffdf9d' },
+    seal: { speed: 800, life: .57, halfWidth: 29, halfHeight: 25, damage: 22, launch: 470, accent: '#a8bcff' },
+    roar: { speed: 890, life: .96, halfWidth: 59, halfHeight: 56, damage: 26, launch: 565, accent: '#e2a0ff' },
   };
-  const chargeTime = .28;
-  const fullChargeTime = .39;
-  const thunder = { delay: .24, halfWidth: 60, above: 270, below: 55 };
-  const ramDriveEnd = .27;
-  const roarBoost = { duration: 5, speed: 1.25, damage: 1.4, launch: 1.15 };
-  const vortexRadius = 152;
-  const flowerRadius = 84;
-  const flowerBursts = [{ offset: 65, time: .115 }, { offset: 176, time: .212 }];
+  const thunder = { delay: .18, halfWidth: 73, above: 270, below: 55 };
+  const ramSpeed = 620;
+  const ramDriveEnd = .26;
+  const roarBoost = { duration: 5, speed: 1.19, damage: 1.30, launch: 1.12 };
+  const vortexRadius = 156;
+  const flowerRadius = 91;
+  const flowerBursts = [{ offset: 65, time: .10 }, { offset: 176, time: .197 }];
   const itemTypes = {
     mine: { name: '地雷', color: '#ffbd73', radius: 110, damage: 31, launch: 550 },
     grenade: { name: '手雷', color: '#bce986', radius: 126, damage: 34, launch: 590, fuse: 1.08, vx: 538, vy: -365 },
-    bomb: { name: '炸弹', color: '#ffce85', radius: 108, damage: 24, launch: 490, fuse: .86, vx: 468, vy: -325 },
+    bomb: { name: '炸弹', color: '#ffce85', radius: 103, damage: 24, launch: 510, fuse: .73 },
   };
+  const bombSpread = [
+    { vx: 215, vy: -345 }, { vx: 355, vy: -309 }, { vx: 535, vy: -263 }, { vx: 712, vy: -215 },
+  ];
   const flashReach = 235;
   const flashHalfAngle = Math.PI / 5.5;
+  const crescent = { reach: 200, height: 128, center: 38, from: 1.28, to: -1.28, start: .067, sweep: .12 };
   const splitOffset = 59;
-  const splitRadius = 76;
-  const leapRadius = 92;
-  const counterWindow = { opens: .065, closes: .32, reach: 130 };
+  const splitRadius = 84;
+  const leapRadius = 120;
+  const windLandingReach = 138;
+  const quakeRadius = 113;
+  const counterWindow = { opens: .025, closes: .36, reach: 175 };
   const roster = {
-    l: { name: 'L', special: '左右夹击', kind: 'split', cooldown: 1.19, duration: .32, range: splitOffset + splitRadius,
+    cz: { name: 'CZ', special: '疾风刃', kind: 'blade', cooldown: 1.02, duration: .205, range: 425,
+      color: '#ffe1a9', speed: 353, mass: 1.02, hint: '快速向前打出一道风刃，命中第一名对手时击退。' },
+    wg: { name: 'WG', special: '重拳震荡', kind: 'quake', cooldown: 1.55, duration: .33, range: quakeRadius,
+      color: '#ff9f86', speed: 320, mass: 1.13, hint: '短暂起手后震飞周围对手，能同时打到两侧。' },
+    ys: { name: 'YS', special: '双卷合印', kind: 'seal', cooldown: 1.17, duration: .27, range: 380,
+      color: '#a8bcff', speed: 336, mass: 1.07, hint: '抛出上下两道飞印，在前方交汇。每次施放对同一对手只命中一次。' },
+    l: { name: 'L', special: '左右夹击', kind: 'split', cooldown: 1.15, duration: .275, range: splitOffset + splitRadius,
       color: '#9be8a4', speed: 342, mass: 1.07, hint: '同时向左右近处出招，两边的对手都能被击飞。' },
-    yj: { name: 'YJ', special: '踏风跃', kind: 'leap', cooldown: 1.37, duration: .27, range: leapRadius,
-      color: '#8fefdb', speed: 351, mass: 1.03, hint: '借风向上跃起并击退身边对手，每次起跳可用一次。' },
-    ch: { name: 'CH', special: '丢炸弹', kind: 'toss', cooldown: 1.48, duration: .31, range: 394,
-      color: '#ffce85', speed: 327, mass: 1.11, hint: '按技能向前丢炸弹，短暂延迟后击飞爆炸范围内的对手。' },
-    zw: { name: 'ZW', special: '青风涡旋', kind: 'vortex', cooldown: 1.52, duration: .63, range: vortexRadius,
-      color: '#a7efd6', speed: 347, mass: 1.03, hint: '先拉近周围对手，再向外击飞。' },
-    xds: { name: 'XDS', special: '落雷印', kind: 'thunder', cooldown: 1.52, duration: .49, range: 330,
+    yj: { name: 'YJ', special: '踏风跃', kind: 'leap', cooldown: 1.25, duration: .27, range: leapRadius,
+      color: '#8fefdb', speed: 351, mass: 1.03, hint: '第一段上挑升空。落地前再按技能，俯冲触地时向前斩击。' },
+    ch: { name: 'CH', special: '青风涡旋', kind: 'vortex', cooldown: 1.54, duration: .36, range: vortexRadius,
+      color: '#ffce85', speed: 327, mass: 1.11, hint: '以自身为中心横扫一圈，将周围的对手向外击退。' },
+    zw: { name: 'ZW', special: '丢炸弹', kind: 'toss', cooldown: 1.36, duration: .28, range: 490,
+      color: '#a7efd6', speed: 347, mass: 1.03, hint: '向前散抛四颗炸弹，碰到对手时提前爆炸。同次施放对每人只命中一次。' },
+    xds: { name: 'XDS', special: '落雷印', kind: 'thunder', cooldown: 1.38, duration: .36, range: 330,
       color: '#d9a8fb', speed: 343, mass: 1.06, hint: '在前方标记一道落雷，短暂延迟后把范围内的空中对手往下击落。' },
     zyz: { name: 'ZYZ', special: '蓝弧回旋', kind: 'arc', cooldown: 1.12, duration: .22, range: 410,
       color: '#91b8ff', speed: 339, mass: 1.04, hint: '碰到对手后仍会继续飞，折返时自动追向你。' },
-    hbb: { name: 'HBB', special: '花影双爆', kind: 'flower', cooldown: 1.20, duration: .37, range: 246,
+    hbb: { name: 'HBB', special: '花影双爆', kind: 'flower', cooldown: 1.12, duration: .34, range: 258,
       color: '#ff9bbd', speed: 325, mass: 1.08, hint: '点按让前方近处和远处依次爆出花影，可同时顶飞多人。' },
     dyl: { name: 'DYL', special: '背身瞬移', kind: 'blink', cooldown: 2.7, duration: .23, range: 650,
       color: '#b3edf5', speed: 335, mass: 1.04, hint: '瞬移到最近对手身后，自动打出一记强化普攻。冷却 2.7 秒。' },
-    ljw: { name: 'LJW', special: '破阵冲撞', kind: 'dash', cooldown: 1.32, duration: .39, range: 240,
+    ljw: { name: 'LJW', special: '破阵冲撞', kind: 'dash', cooldown: 1.62, duration: .39, range: 220,
       color: '#ffd18a', speed: 324, mass: 1.09, hint: '点按向前重撞，地面冲撞会在平台边缘收住。途中可再按一次折返。' },
-    wy: { name: 'WY', special: '移液三连射', kind: 'burst', cooldown: 1.18, duration: .35, range: 390,
-      color: '#63e6fe', speed: 345, mass: 1, hint: '依次射出走高、中、低路线的三颗液滴。' },
-    rph: { name: 'RPH', special: '肉弹冲击', kind: 'ram', cooldown: 1.38, duration: .38, range: 208,
-      color: '#ff8268', speed: 310, mass: 1.14, hint: '朝面向的方向冲出去，把撞到的对手击飞。' },
-    s: { name: 'S', special: '河东狮吼', kind: 'charge', cooldown: 9, duration: .70, range: 450,
-      color: '#dc9fff', speed: 365, mass: 1.13, hint: '点按吼波，蓄力可穿透。释放后移速和普攻增强 5 秒，冷却 9 秒。' },
-    lyf: { name: 'LYF', special: '折光闪', kind: 'flash', cooldown: 1.18, duration: .34, range: flashReach,
+    wy: { name: 'WY', special: '半月上挑', kind: 'crescent', cooldown: .99, duration: .26, range: crescent.reach,
+      color: '#63e6fe', speed: 345, mass: 1, hint: '向前由下往上挥出半月斩，把斩到的对手挑飞。' },
+    rph: { name: 'RPH', special: '肉弹冲击', kind: 'ram', cooldown: 1.82, duration: .42, range: 218,
+      color: '#ff8268', speed: 310, mass: 1.14, hint: '朝前猛冲，一次撞飞沿途碰到的对手。' },
+    s: { name: 'S', special: '河东狮吼', kind: 'roar', cooldown: 9, duration: .245, range: 450,
+      color: '#dc9fff', speed: 352, mass: 1.09, hint: '点按打出穿透吼波，脸红并强化移速和普攻 5 秒。冷却 9 秒。' },
+    lyf: { name: 'LYF', special: '折光闪', kind: 'flash', cooldown: 1.43, duration: .34, range: flashReach,
       color: '#9febff', speed: 354, mass: 1.05, hint: '点按向前放出扇形闪光，可同时击飞多名对手。' },
-    ztc: { name: 'ZTC', special: '反击架势', kind: 'counter', cooldown: 1.95, duration: .47, range: 143,
+    ztc: { name: 'ZTC', special: '反击架势', kind: 'counter', cooldown: 1.40, duration: .43, range: 180,
       color: '#eecc9a', speed: 320, mass: 1.13, hint: '抢在对手出招前架势挡住一击，攻击者在近处时自动反击。' },
   };
   const cpuLevels = {
@@ -273,6 +285,8 @@ const Brawl = (() => {
     ] },
   };
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+  const crescentAngle = age => crescent.from + (crescent.to - crescent.from) *
+    clamp((age - crescent.start) / crescent.sweep, 0, 1);
   const approach = (n, target, step) => n + clamp(target - n, -step, step);
   const isEnemy = (a, b) => a !== b && a.team !== b.team;
   const isRush = kind => kind === 'dash' || kind === 'ram';
@@ -327,7 +341,7 @@ const Brawl = (() => {
         vx: 0, vy: 0, dir: p.id % 2 ? -1 : 1, damage: 0, hits: 0, stun: 0, guard: 1,
         guarding: false, guardLock: 0, jumps: initial ? 2 : 1, grounded: initial,
         melee: 0, special: 0, rocket: 0, action: null, ignorePlatform: 0, lastHit: -1, lastHitTime: -Infinity,
-        invincible: initial ? 0 : 1.5, aiDelay: 0, aiGuard: 0, item: null, windUsed: false, roar: 0,
+        invincible: initial ? 0 : 1.5, aiDelay: 0, aiGuard: 0, item: null, windUsed: false, windDiveReady: false, roar: 0,
       });
     }
 
@@ -365,7 +379,6 @@ const Brawl = (() => {
       const run = Math.abs(goalX - p.x) > 18 && (loot || Math.abs(goalX - p.x) > 30) ? Math.sign(goalX - p.x) : 0;
       p.aiDelay -= dt;
       const input = { move: run, face: Math.sign(recovering ? goalX - p.x : dx), guard: p.aiGuard > this.time };
-      if (p.action?.kind === 'charge') input.skillHeld = hard && p.action.age < .32;
       if (hard && p.action?.kind === 'dash' && p.support && p.action.age > .07 && !p.action.reversed) {
         const nextX = p.x + p.dir * 83;
         input.skill = nextX < p.support.x || nextX > p.support.x + p.support.w || dx * p.dir < -45;
@@ -376,7 +389,7 @@ const Brawl = (() => {
         input.guard = false;
         input.jump = !p.grounded && p.vy > level.recover;
         input.skill = level !== cpuLevels['cpu-easy'] && !p.grounded &&
-          (isRush(p.data.kind) || p.data.kind === 'blink' || p.data.kind === 'leap') && p.vy > 110;
+          (isRush(p.data.kind) || p.data.kind === 'blink' || (p.data.kind === 'leap' && !p.windUsed)) && p.vy > 110;
       } else {
         const ready = Math.abs(dx) < level.attackRange && Math.abs(dy) < 60;
         const closeAttack = Math.abs(dx) < level.attackRange + (hard ? 19 : 0) && Math.abs(dy) < 62 &&
@@ -392,17 +405,26 @@ const Brawl = (() => {
         input.jump = (dy < -55 && (p.grounded || p.vy > 70)) ||
           (p.grounded && !ready && this.random() < .09);
         const kind = p.data.kind;
-        const rushX = p.x + Math.sign(dx) * (kind === 'ram' ? 175 : 145);
+        const rushX = p.x + Math.sign(dx) * (kind === 'ram' ? ramSpeed * (ramDriveEnd - .055) + 28 : 145);
         const safeDash = !isRush(kind) || (rushX > this.main.x && rushX < this.main.x + this.main.w);
-        const closeSpecial = ['flower', 'vortex', 'flash', 'split', 'leap', 'counter'].includes(kind);
+        const closeSpecial = ['flower', 'vortex', 'flash', 'crescent', 'split', 'leap', 'quake', 'counter'].includes(kind);
         const goodHeight = kind === 'thunder' ? dy >= -234 && dy <= 91 :
           kind === 'blink' || Math.abs(dy) < (closeSpecial ? 82 : 68);
-        const goodRange = Math.abs(dx) < p.data.range && (kind !== 'toss' || Math.abs(dx) > 125);
-        if (!p.action) input.skill = (!ready || closeSpecial || (hard && p.melee > .08)) &&
+        const goodRange = Math.abs(dx) < p.data.range && (kind !== 'toss' || Math.abs(dx) > 55);
+        if (kind !== 'counter' && !p.action && (kind !== 'leap' || !p.windUsed)) input.skill = (!ready || closeSpecial || (hard && p.melee > .08)) &&
           !input.guard && !p.special && safeDash && goodHeight && goodRange && this.random() < level.skill;
-        if (kind === 'counter' && input.skill) {
-          input.skill = !!nearest.action || incomingShot;
-          if (input.skill) input.attack = false;
+        if (kind === 'counter') {
+          const threat = opponents.some(other => {
+            const distance = p.x - other.x;
+            return Math.abs(distance) < 115 && Math.abs(p.y - other.y) < 70 &&
+              other.action && other.action.age < .16 && other.dir * distance >= -12;
+          });
+          input.skill = !p.action && !p.special && (threat || incomingShot) && this.random() < level.skill;
+          if (input.skill) {
+            p.aiGuard = 0;
+            input.guard = false;
+            input.attack = false;
+          }
         }
         if (!p.rocket && !input.guard && !p.action && Math.abs(dx) > 63 && Math.abs(dx) < 470) {
           const { speed, rise, gravity, drag } = rocketFlight;
@@ -415,6 +437,8 @@ const Brawl = (() => {
         input.item = !input.guard && !p.action && Math.abs(dy) < 100 &&
           (p.item === 'mine' ? p.grounded && Math.abs(dx) < 140 :
             p.item === 'grenade' && Math.abs(dx) > 110 && Math.abs(dx) < 400);
+        if (!input.up && this.canWindDive(p) && nearest.grounded && Math.abs(dx) < windLandingReach &&
+            dy > 45 && dy < 210 && this.random() < level.skill) input.skill = true;
       }
       return input;
     }
@@ -443,8 +467,9 @@ const Brawl = (() => {
       const strength = (launch + target.damage * 3.5 + Math.min(target.hits, 40) * 5) / target.data.mass;
       const uppercut = kind === 'uppercut';
       const slam = kind === 'thunder' && !target.grounded;
-      const horizontal = uppercut ? .29 : slam ? .41 : kind === 'rocket' ? .84 : 1;
-      const vertical = uppercut ? 1.02 : kind === 'rocket' ? .78 : .44;
+      const risingSlash = kind === 'rising-slash';
+      const horizontal = uppercut ? .29 : risingSlash ? .72 : slam ? .41 : kind === 'rocket' ? .84 : 1;
+      const vertical = uppercut ? 1.02 : risingSlash ? .88 : kind === 'rocket' ? .78 : .44;
       target.vx = strength * dir * horizontal;
       target.vy = slam ? 190 + strength * .74 : (uppercut ? -235 : -170) - strength * vertical;
       target.stun = clamp(.18 + strength / 1900, .25, .73);
@@ -465,7 +490,7 @@ const Brawl = (() => {
       this.emit('counter', defender);
       if (Math.hypot(source.x - defender.x, source.y - defender.y) <= counterWindow.reach) {
         defender.dir = Math.sign(source.x - defender.x) || defender.dir;
-        this.hit(defender, source, 17, 430, defender.dir, 'counter');
+        this.hit(defender, source, 22, 570, defender.dir, 'counter');
       }
       return true;
     }
@@ -477,6 +502,7 @@ const Brawl = (() => {
       p.respawn = p.lives ? 1.05 : 0;
       p.item = null;
       p.roar = 0;
+      p.windDiveReady = false;
       this.emit('ko', p);
     }
 
@@ -500,17 +526,16 @@ const Brawl = (() => {
       this.emit(p.action.enhanced ? 'heavy-swing' : uppercut ? 'uppercut' : 'swing', p);
     }
 
+    canWindDive(p) {
+      return p.windDiveReady && !p.grounded && (!p.action || p.action.kind === 'leap');
+    }
+
     input(p, input, dt) {
       for (const k of ['invincible', 'stun', 'guardLock', 'melee', 'special', 'rocket', 'ignorePlatform', 'roar']) {
         p[k] = Math.max(0, p[k] - dt);
       }
       if (p.action) {
         p.action.age += dt;
-        if (p.action.kind === 'charge' && p.action.release === undefined && p.action.age >= .067 &&
-          (!input.skillHeld || p.action.age >= fullChargeTime)) {
-          p.action.release = p.action.age;
-          p.action.duration = p.action.age + .17;
-        }
         if (p.action.age >= p.action.duration) p.action = null;
       }
       const move = clamp(input.move || 0, -1, 1);
@@ -521,6 +546,15 @@ const Brawl = (() => {
         p.guarding = false;
       }
       if (p.stun) return;
+      if (input.skill && !input.up && this.canWindDive(p)) {
+        p.dir = input.face || Math.sign(move) || p.dir;
+        p.windDiveReady = false;
+        p.action = { kind: 'windDive', age: 0, duration: Infinity, dir: p.dir };
+        p.vx = 165 * p.dir;
+        p.vy = 930;
+        p.ignorePlatform = 0;
+        this.emit('wind-dive', p);
+      }
       if (p.action?.kind === 'dash' && p.action.age >= .055 && input.skill && !input.up && !p.action.reversed) {
         p.dir *= -1;
         p.action.reversed = true;
@@ -560,10 +594,10 @@ const Brawl = (() => {
       const ram = p.action?.kind === 'ram';
       if ((dash && p.action.age > .045 && p.action.age < .265) ||
           (ram && p.action.age > .055 && p.action.age < ramDriveEnd)) {
-        p.vx = p.dir * (ram ? 685 : p.action.reversed ? 525 : 850);
+        p.vx = p.dir * (ram ? ramSpeed : p.action.reversed ? 475 : 730);
         if (!p.grounded) p.vy = Math.min(0, p.vy);
       } else {
-        const control = p.guarding ? .26 : p.action?.kind === 'charge' ? .3 : p.action ? .43 : 1;
+        const control = p.guarding ? .26 : p.action?.kind === 'roar' ? .3 : p.action ? .43 : 1;
         const accel = p.grounded ? (move ? 2800 : 3500) : 1600;
         const boost = p.roar > 0 ? roarBoost.speed : 1;
         p.vx = approach(p.vx, move * p.data.speed * boost * control, accel * dt);
@@ -593,12 +627,23 @@ const Brawl = (() => {
       p.vy = 0;
       p.jumps = 2;
       p.windUsed = false;
+      p.windDiveReady = false;
       p.grounded = true;
       p.support = land;
+      if (p.action?.kind === 'windDive' && !p.action.landed) {
+        Object.assign(p.action, { landed: true, age: 0, duration: .28 });
+      }
     }
 
     attack(p) {
       const action = p.action;
+      if (action?.kind === 'windDive') {
+        if (action.landed && !action.fired) {
+          this.landWindSlash(p, action.dir);
+          action.fired = true;
+        }
+        return;
+      }
       if (!action || action.age < .067) return;
       switch (action.kind) {
         case 'rocket':
@@ -610,8 +655,18 @@ const Brawl = (() => {
           }
           return;
         case 'arc':
+        case 'blade':
           if (!action.fired) {
-            this.firePulse(p, 'arc');
+            this.firePulse(p, action.kind);
+            action.fired = true;
+          }
+          return;
+        case 'seal':
+          if (!action.fired) {
+            for (const side of [-1, 1]) {
+              this.firePulse(p, 'seal', { offsetY: side * 64, vy: -side * 235, hit: action.hit });
+            }
+            this.emit('seal', p);
             action.fired = true;
           }
           return;
@@ -623,7 +678,7 @@ const Brawl = (() => {
           return;
         case 'toss':
           if (!action.fired) {
-            this.toss(p, 'bomb');
+            for (const velocity of bombSpread) this.toss(p, 'bomb', { ...velocity, hit: action.hit });
             this.emit('toss', p);
             action.fired = true;
           }
@@ -637,22 +692,16 @@ const Brawl = (() => {
         case 'item':
         case 'counter':
           return;
-        case 'burst': {
-          const count = action.count || 0;
-          if (count < 3 && action.age >= .067 + count * .079) {
-            this.firePulse(p, 'droplet', [-128, 0, 128][count]);
-            action.count = count + 1;
-            this.emit('droplet', p);
-          }
+        case 'crescent':
+          if (action.age >= crescent.start && !action.fired) this.riseSlash(p, action);
           return;
-        }
-        case 'charge':
-          if (action.release !== undefined && !action.fired) {
-            this.firePulse(p, action.release >= chargeTime ? 'charged' : 'resonance');
+        case 'roar':
+          if (!action.fired) {
+            this.firePulse(p, 'roar');
             action.fired = true;
             p.special = p.data.cooldown;
             p.roar = roarBoost.duration;
-            this.emit('resonance', p);
+            this.emit('roar', p);
           }
           return;
         case 'vortex':
@@ -666,7 +715,8 @@ const Brawl = (() => {
           return;
         case 'split':
         case 'leap':
-          if (action.age >= .094 && !action.fired) {
+        case 'quake':
+          if (action.age >= (action.kind === 'quake' ? .102 : .094) && !action.fired) {
             this.closeBurst(p, action.kind);
             action.fired = true;
           }
@@ -676,8 +726,8 @@ const Brawl = (() => {
       const ram = action.kind === 'ram';
       if (action.age > (dash ? .277 : ram ? ramDriveEnd : .232)) return;
       const uppercut = action.kind === 'uppercut';
-      let damage = action.enhanced ? 17 : uppercut ? 14 : dash ? 22 : ram ? 17 : 10;
-      let launch = action.enhanced ? 385 : uppercut ? 410 : dash ? 520 : ram ? 460 : 278;
+      let damage = action.enhanced ? 20 : uppercut ? 14 : dash ? 18 : ram ? 17 : 10;
+      let launch = action.enhanced ? 435 : uppercut ? 410 : dash ? 405 : ram ? 380 : 278;
       if (p.roar > 0 && (action.kind === 'jab' || uppercut)) {
         damage = Math.round(damage * roarBoost.damage);
         launch *= roarBoost.launch;
@@ -688,8 +738,8 @@ const Brawl = (() => {
         const dist = (other.x - p.x) * p.dir;
         const height = other.y - p.y;
         const inReach = uppercut ? dist >= -16 && dist <= 68 && height >= -105 && height <= 62
-          : dist >= (dash ? -16 : ram ? -13 : -2) && dist <= (dash ? 108 : ram ? 92 : 76) &&
-            Math.abs(height) <= (dash ? 65 : 54);
+          : dist >= (dash ? -16 : ram ? -13 : -2) && dist <= (dash ? 96 : ram ? 92 : 76) &&
+            Math.abs(height) <= (dash ? 61 : ram ? 58 : 54);
         if (!inReach) continue;
         if (this.hit(p, other, damage, launch, p.dir, action.kind)) {
           action.hit.add(other.id);
@@ -697,31 +747,25 @@ const Brawl = (() => {
       }
     }
 
-    firePulse(p, mode, vy = 0) {
+    firePulse(p, mode, { offsetY = 0, vy = 0, hit } = {}) {
       const pulse = pulses[mode];
-      const shot = { source: p, dir: p.dir, mode, pulse, x: p.x + 37 * p.dir, y: p.y - 38,
-        life: pulse.life, vx: pulse.speed, vy };
-      if (mode === 'arc' || mode === 'charged') shot.hit = new Set();
+      const shot = { source: p, dir: p.dir, mode, pulse, x: p.x + 37 * p.dir, y: p.y - 38 + offsetY,
+        life: pulse.life, vx: pulse.speed, vy, hit };
+      if (mode === 'arc' || mode === 'roar') shot.hit = new Set();
       if (mode === 'arc') shot.originY = shot.y;
       this.shots.push(shot);
     }
 
     vortex(p, action) {
-      if (action.fired) return;
-      const release = action.age >= .38;
+      if (action.fired || action.age < .16) return;
       for (const target of this.fighters) {
-        if (!this.canHit(p, target)) continue;
         const dx = target.x - p.x;
         const dy = target.y - p.y;
         if (Math.hypot(dx, dy * .9) > vortexRadius) continue;
-        const side = Math.sign(dx) || p.dir;
-        if (release) this.hit(p, target, 16, 438, side);
-        else if (!target.guarding && Math.abs(dx) > 22) target.vx = approach(target.vx, -side * 290, 40);
+        this.hit(p, target, 18, 420, Math.sign(dx) || p.dir);
       }
-      if (release) {
-        action.fired = true;
-        this.emit('vortex', p);
-      }
+      action.fired = true;
+      this.events.push({ type: 'vortex', x: p.x, y: p.y - 36, color: p.data.color, radius: vortexRadius });
     }
 
     flash(p) {
@@ -731,9 +775,27 @@ const Brawl = (() => {
         const reach = Math.max(0, forward);
         if (forward < -10 || Math.hypot(reach, height) > flashReach ||
             height > 24 + reach * Math.tan(flashHalfAngle)) continue;
-        this.hit(p, target, 18, 410, p.dir);
+        this.hit(p, target, 16, 350, p.dir);
       }
       this.emit('flash', p);
+    }
+
+    riseSlash(p, action) {
+      const { reach, height, center, from, to } = crescent;
+      const tip = crescentAngle(action.age);
+      const previous = action.sweepAngle ?? from;
+      if (action.sweepAngle === undefined) this.emit('crescent', p);
+      action.sweepAngle = tip;
+      action.fired = tip === to;
+      for (const target of this.fighters) {
+        if (action.hit.has(target.id)) continue;
+        const forward = (target.x - p.x) * action.dir / reach;
+        const vertical = (target.y - 36 - (p.y - center)) / height;
+        if (forward < 0 || Math.hypot(forward, vertical) > 1) continue;
+        const angle = Math.atan2(vertical, forward);
+        if (angle < tip - .25 || angle > previous + .25) continue;
+        if (this.hit(p, target, 24, 525, action.dir, 'rising-slash')) action.hit.add(target.id);
+      }
     }
 
     markThunder(p) {
@@ -756,30 +818,45 @@ const Brawl = (() => {
       for (const target of this.fighters) {
         const center = target.y - 36;
         if (Math.abs(target.x - strike.x) > thunder.halfWidth || center < strike.top || center > strike.bottom) continue;
-        this.hit(p, target, 19, 376, Math.sign(target.x - p.x) || p.dir, 'thunder');
+        this.hit(p, target, 22, 435, Math.sign(target.x - p.x) || p.dir, 'thunder');
       }
       this.events.push({ type: 'thunder', x: strike.x, y: strike.bottom - 55, color: p.data.color });
     }
 
     closeBurst(p, kind) {
       const leaps = kind === 'leap';
+      const split = kind === 'split';
+      const radius = leaps ? leapRadius : split ? splitRadius : quakeRadius;
+      const damage = split ? 21 : leaps ? 19 : 21;
+      const launch = split ? 460 : leaps ? 435 : 490;
       for (const target of this.fighters) {
         const dx = target.x - p.x;
         const dy = target.y - p.y;
-        const width = leaps ? dx : Math.abs(dx) - splitOffset;
-        if (Math.hypot(width, dy * 1.1) > (leaps ? leapRadius : splitRadius)) continue;
-        this.hit(p, target, leaps ? 13 : 17, leaps ? 330 : 383, Math.sign(dx) || p.dir);
+        const width = split ? Math.abs(dx) - splitOffset : dx;
+        if (Math.hypot(width, dy * (kind === 'quake' ? 1.6 : 1.1)) > radius) continue;
+        this.hit(p, target, damage, launch, Math.sign(dx) || p.dir);
       }
       const color = p.data.color;
-      this.events.push({ type: kind, x: p.x, y: p.y - 36, color, radius: leaps ? leapRadius : splitOffset + splitRadius });
+      this.events.push({ type: kind, x: p.x, y: p.y - 36, color, radius: radius + (split ? splitOffset : 0) });
       if (leaps) {
-        p.vy = -545;
-        p.vx += p.dir * 125;
+        p.vy = -690;
+        p.vx += p.dir * 155;
         p.jumps = Math.min(p.jumps, 1);
         p.grounded = false;
         p.support = null;
         p.windUsed = true;
+        p.windDiveReady = true;
       }
+    }
+
+    landWindSlash(p, dir) {
+      for (const target of this.fighters) {
+        const forward = (target.x - p.x) * dir;
+        const height = target.y - p.y;
+        if (forward < -22 || forward > windLandingReach || height < -46 || height > 24) continue;
+        this.hit(p, target, 18, 455, dir);
+      }
+      this.events.push({ type: 'wind-land', x: p.x, y: p.y - 8, color: p.data.color, radius: windLandingReach, dir });
     }
 
     blinkTarget(p) {
@@ -833,7 +910,7 @@ const Brawl = (() => {
       const y = action.originY;
       for (const target of this.fighters) {
         if (action.hit.has(target.id) || Math.hypot(target.x - x, (target.y - 36 - y) * .84) > flowerRadius) continue;
-        if (this.hit(p, target, 21, 430, action.dir, 'uppercut')) action.hit.add(target.id);
+        if (this.hit(p, target, 23, 460, action.dir, 'uppercut')) action.hit.add(target.id);
       }
       this.events.push({ type: 'flower', x, y, color: p.data.color, radius: flowerRadius });
       action.count = index + 1;
@@ -876,9 +953,8 @@ const Brawl = (() => {
       return true;
     }
 
-    toss(p, kind) {
-      const { vx, vy } = itemTypes[kind];
-      this.hazards.push({ source: p, kind, x: p.x + p.dir * 30, y: p.y - 41, vx: p.dir * vx, vy, age: 0 });
+    toss(p, kind, { vx, vy, hit } = itemTypes[kind]) {
+      this.hazards.push({ source: p, kind, x: p.x + p.dir * 30, y: p.y - 41, vx: p.dir * vx, vy, age: 0, hit });
     }
 
     advanceHazard(hazard, dt) {
@@ -907,18 +983,22 @@ const Brawl = (() => {
         }
       }
       if (hazard.x < -90 || hazard.x > W + 90 || hazard.y > H + 65) return false;
-      if (hazard.age < itemTypes[hazard.kind].fuse) return true;
+      const impact = hazard.kind === 'bomb' && this.fighters.some(target =>
+        !hazard.hit?.has(target.id) && this.canHit(hazard.source, target) &&
+        Math.hypot(target.x - hazard.x, target.y - 38 - hazard.y) <= 26);
+      if (!impact && hazard.age < itemTypes[hazard.kind].fuse) return true;
       this.explodeItem(hazard, hazard.x, hazard.y);
       return false;
     }
 
     explodeItem(hazard, x, y) {
-      const { source, kind } = hazard;
+      const { source, kind, hit } = hazard;
       const { radius, damage, launch, color } = itemTypes[kind];
-      this.events.push({ type: 'item-blast', x, y, color, radius });
+      this.events.push({ type: 'item-blast', x, y, color, radius, volley: hit });
       for (const target of this.fighters) {
+        if (hit?.has(target.id)) continue;
         if (Math.hypot(target.x - x, target.y - 30 - y) > radius) continue;
-        this.hit(source, target, damage, launch, Math.sign(target.x - x) || source.dir, 'rocket');
+        if (this.hit(source, target, damage, launch, Math.sign(target.x - x) || source.dir, 'rocket')) hit?.add(target.id);
       }
     }
 
@@ -1028,8 +1108,8 @@ const Brawl = (() => {
   }
 
   return { Match, maps, roster, colors, cpuLevels, W, H, maxTime, rocketCooldown, rocketFlight, clamp,
-    chargeTime, vortexRadius, flowerRadius, flowerBursts, flashReach, flashHalfAngle, itemTypes,
-    splitOffset, splitRadius, leapRadius, counterWindow, thunder };
+    vortexRadius, flowerRadius, flowerBursts, flashReach, flashHalfAngle, itemTypes,
+    splitOffset, splitRadius, counterWindow, thunder, crescent, crescentAngle };
 })();
 
 if (typeof module !== 'undefined') module.exports = Brawl;
@@ -1039,8 +1119,9 @@ if (typeof module !== 'undefined') module.exports = Brawl;
 'use strict';
 
 function createRenderer(canvas) {
-  const { W, H, colors, clamp, rocketFlight, chargeTime, flowerRadius, flowerBursts,
-    vortexRadius, flashReach, flashHalfAngle, itemTypes, splitOffset, splitRadius, counterWindow, thunder } = Brawl;
+  const { W, H, colors, clamp, rocketFlight, flowerRadius, flowerBursts,
+    vortexRadius, flashReach, flashHalfAngle, itemTypes, splitOffset, splitRadius, counterWindow, thunder,
+    crescent, crescentAngle } = Brawl;
   const ctx = canvas.getContext('2d');
   const scenery = document.createElement('canvas');
   scenery.width = W;
@@ -1065,7 +1146,16 @@ function createRenderer(canvas) {
   const l = loadArt('./L-角色动作.png');
   const yj = loadArt('./YJ-角色动作.png');
   const ztc = loadArt('./ZTC-角色动作.png');
+  const cz = loadArt('./CZ-角色动作.png');
+  const wg = loadArt('./WG-角色动作.png');
+  const ys = loadArt('./YS-角色动作.png');
   const characterArt = {
+    cz: { idle: cz, actions: cz, direction: 1, rest: [139, 7, 241, 500],
+      poses: [[578, 7, 323, 498], [1104, 7, 298, 467], [77, 519, 365, 494], [568, 523, 412, 489], [1115, 519, 328, 494]] },
+    wg: { idle: wg, actions: wg, direction: 1, rest: [136, 5, 242, 503], heightScale: 1.08, widthScale: 1.13,
+      poses: [[555, 5, 346, 501], [1098, 5, 316, 461], [69, 517, 383, 502], [577, 522, 395, 494], [1106, 517, 347, 502]] },
+    ys: { idle: ys, actions: ys, direction: 1, rest: [124, 14, 228, 490],
+      poses: [[550, 14, 323, 489], [1083, 14, 315, 460], [64, 529, 371, 477], [579, 529, 373, 475], [1115, 528, 305, 479]] },
     wy: { idle, actions, direction: 1, rest: [166, 5, 476, 882],
       poses: [[86, 51, 289, 376], [516, 13, 279, 396], [941, 45, 350, 388], [1368, 43, 319, 391]] },
     rph: { idle, actions, direction: -1, rest: [1140, 5, 473, 882],
@@ -1077,7 +1167,7 @@ function createRenderer(canvas) {
     s: { idle: s, actions: s, direction: 1, rest: [136, 14, 240, 500],
       poses: [[543, 26, 367, 482], [1101, 10, 327, 469], [73, 537, 373, 484], [588, 533, 355, 489], [1118, 533, 305, 489]] },
     zyz: { idle: zyz, actions: zyz, direction: 1, rest: [127, 8, 247, 509],
-      poses: [[543, 24, 371, 488], [1080, 4, 337, 477], [72, 528, 379, 495], [565, 526, 380, 497], [1103, 525, 323, 498]] },
+      poses: [[543, 20, 371, 492], [1066, 3, 351, 478], [72, 528, 379, 495], [551, 525, 394, 498], [1103, 525, 323, 498]] },
     hbb: { idle: hbb, actions: hbb, direction: 1, rest: [125, 8, 227, 502],
       poses: [[548, 17, 358, 489], [1092, 8, 324, 473], [70, 520, 379, 497], [560, 524, 353, 493], [1115, 523, 296, 494]] },
     lyf: { idle: lyf, actions: lyf, direction: 1, rest: [121, 10, 235, 502],
@@ -1106,10 +1196,10 @@ function createRenderer(canvas) {
   let cachedMap;
 
   function drawPortrait(id, portrait) {
-    const { idle: source, rest } = characterArt[id];
+    const { idle: source, rest, widthScale = 1 } = characterArt[id];
     const draw = () => {
-      const scale = Math.min((portrait.height - 5) / rest[3], portrait.width / rest[2]);
-      const width = rest[2] * scale;
+      const scale = Math.min((portrait.height - 5) / rest[3], portrait.width / (rest[2] * widthScale));
+      const width = rest[2] * widthScale * scale;
       const height = rest[3] * scale;
       portrait.getContext('2d').drawImage(source, ...rest, (portrait.width - width) / 2, portrait.height - height, width, height);
     };
@@ -1370,8 +1460,10 @@ function createRenderer(canvas) {
     ctx.scale(p.dir * (useAction ? 1 : art.direction), 1);
     if (step) ctx.rotate(.034 * Math.sin(t * 24));
     if (p.action?.kind === 'uppercut') ctx.rotate(-.26);
-    const height = pose === 1 ? 87 : 94;
-    const width = height * frame[2] / frame[3];
+    if (p.action?.kind === 'crescent') ctx.rotate(crescentAngle(p.action.age) * .22);
+    if (p.action?.kind === 'windDive' && !p.action.landed) ctx.rotate(.40);
+    const height = (pose === 1 ? 87 : 94) * (art.heightScale || 1);
+    const width = height * frame[2] / frame[3] * (art.widthScale || 1);
     const left = -width * (pose === 2 ? .4 : .5);
     const top = -height - bob;
     if (ready(source)) {
@@ -1461,17 +1553,17 @@ function createRenderer(canvas) {
 
   function effects(events) {
     for (const e of events) {
-      const blast = ['blast', 'flower', 'vortex', 'item-blast', 'thunder'].includes(e.type);
+      const blast = ['blast', 'flower', 'vortex', 'item-blast', 'thunder', 'quake'].includes(e.type);
       const blink = e.type === 'blink';
-      const sweep = e.type === 'split' || e.type === 'leap' || e.type === 'counter';
-      const heavy = e.type === 'ko' || e.type === 'break' || blast;
+      const sweep = e.type === 'split' || e.type === 'leap' || e.type === 'counter' || e.type === 'wind-land';
+      const heavy = e.type === 'ko' || e.type === 'break' || e.type === 'wind-land' || blast;
       const hit = e.type === 'hit' || e.type === 'block';
       if (!heavy && !hit && !blink && !sweep && !['land', 'jump'].includes(e.type)) continue;
       if (heavy) shake = .30;
       else if (hit) shake = Math.max(shake, .10);
       const y = hit || blast || blink || sweep ? e.y : clamp(e.y + 29, 20, H - 15);
       const x = clamp(e.x, 9, W - 9);
-      if (blast || sweep) blastRings.push({ x, y, life: .33, color: e.color, radius: e.radius || 77, type: e.type });
+      if (blast || sweep) blastRings.push({ x, y, life: .33, color: e.color, radius: e.radius || 77, type: e.type, dir: e.dir });
       if (blink) blastRings.push({ x, y, life: .26, color: e.color, radius: 48, type: e.type });
       const amount = heavy ? 28 : hit || blink ? 12 : 5;
       for (let i = 0; i < amount; i++) {
@@ -1553,6 +1645,26 @@ function createRenderer(canvas) {
       drawFlash(p, action);
       return;
     }
+    if (action.kind === 'crescent') {
+      drawCrescent(p, action);
+      return;
+    }
+    if (action.kind === 'windDive' && !action.landed) {
+      ctx.save();
+      ctx.translate(p.x, p.y - 25);
+      ctx.scale(action.dir, 1);
+      ctx.shadowColor = '#86f6d9';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(20, -67);
+      ctx.quadraticCurveTo(79, -11, 19, 18);
+      ctx.quadraticCurveTo(49, -15, 20, -67);
+      ctx.fillStyle = '#b5ffec';
+      ctx.fill();
+      line(ctx, 44, -56, 56, -31, '#8affdcaf', 3);
+      ctx.restore();
+      return;
+    }
     if (action.kind === 'thunder') {
       drawThunder(action);
       return;
@@ -1571,23 +1683,20 @@ function createRenderer(canvas) {
       ctx.restore();
       return;
     }
-    const vortex = action.kind === 'vortex';
-    const charging = action.kind === 'charge' && action.release === undefined;
-    if (!vortex && !charging) return;
-    const strength = clamp(action.age / chargeTime, .1, 1);
-    const x = p.x + (vortex ? 0 : p.dir * 36);
+    if (action.kind !== 'vortex') return;
+    const x = p.x;
     const y = p.y - 38;
-    const color = vortex ? p.data.color : '#dfa7ff';
-    const width = vortex ? vortexRadius : 16 + strength * 22;
-    const height = vortex ? vortexRadius * .77 : width;
+    const color = p.data.color;
+    const width = vortexRadius;
+    const height = vortexRadius * .77;
     ctx.save();
     ctx.globalAlpha = action.fired ? clamp((action.duration - action.age) * 3, 0, .68) : .7;
     ellipse(ctx, x, y, width, height, color + '25');
     ctx.shadowColor = color;
     ctx.shadowBlur = 14;
     ctx.strokeStyle = color;
-    ctx.lineWidth = charging && strength > .98 ? 5 : 2.4;
-    for (let i = 0; i < (vortex ? 3 : 1); i++) {
+    ctx.lineWidth = 2.4;
+    for (let i = 0; i < 3; i++) {
       const radius = 1 - i * .22;
       ctx.beginPath();
       ctx.ellipse(x, y, width * radius, height * radius, 0, -action.age * 9 + i, -action.age * 9 + i + 4.4);
@@ -1623,6 +1732,37 @@ function createRenderer(canvas) {
       ctx.lineWidth = 4;
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  function drawCrescent(p, action) {
+    const { reach, height, center, from, start, sweep } = crescent;
+    if (action.age < start) return;
+    const tip = crescentAngle(action.age);
+    const tail = Math.min(from, tip + 2.38);
+    const middle = (tip + tail) / 2;
+    const fx = ctx.createLinearGradient(p.x, p.y - center - height, p.x, p.y - center + height);
+    fx.addColorStop(0, '#ecffff');
+    fx.addColorStop(.47, '#60eaffdc');
+    fx.addColorStop(1, '#36b6f83d');
+    ctx.save();
+    ctx.globalAlpha = clamp((action.duration - action.age) / (action.duration - start - sweep), 0, 1);
+    ctx.translate(p.x, p.y - center);
+    ctx.scale(action.dir, 1);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, reach, height, 0, tip, tail);
+    ctx.quadraticCurveTo(reach * .82 * Math.cos(middle), height * .82 * Math.sin(middle),
+      reach * Math.cos(tip), height * Math.sin(tip));
+    ctx.closePath();
+    ctx.fillStyle = fx;
+    ctx.shadowColor = '#43e5ff';
+    ctx.shadowBlur = 21;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, reach, height, 0, tip, Math.min(tail, tip + .95));
+    ctx.strokeStyle = '#ecffff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1684,25 +1824,28 @@ function createRenderer(canvas) {
       ellipse(ctx, -12, 0, 9, 4, '#fff2b1');
       rect(ctx, -11, -5, 20, 10, 3, '#ffe3af', '#40203a');
       ellipse(ctx, 8, 0, 6, 5, '#ff754b');
-    } else if (s.mode === 'arc') {
+    } else if (s.mode === 'arc' || s.mode === 'blade') {
       ctx.translate(s.x, s.y);
       ctx.scale(s.dir, 1);
       ctx.shadowColor = s.pulse.accent;
       ctx.shadowBlur = 17;
-      ctx.strokeStyle = '#a8d1ff';
+      ctx.strokeStyle = s.mode === 'arc' ? '#a8d1ff' : s.pulse.accent;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(-45, 11);
       ctx.quadraticCurveTo(16, 0, -14, -20);
       ctx.stroke();
-      ellipse(ctx, -15, -19, 4, 4, '#e5f6ff');
-    } else if (s.mode === 'droplet') {
+      ellipse(ctx, -15, -19, 4, 4, s.mode === 'arc' ? '#e5f6ff' : '#fff4d7');
+    } else if (s.mode === 'seal') {
       ctx.translate(s.x, s.y);
       ctx.scale(s.dir, 1);
       ctx.rotate(Math.atan2(s.vy, s.vx));
-      line(ctx, -29, 0, 0, 0, '#61d8f0aa', 4);
-      ellipse(ctx, 0, 0, 11, 6, '#7dedff');
-      ellipse(ctx, 2, -2, 5, 2, '#eaffff');
+      line(ctx, -45, 0, 0, 0, '#8b9cff88', 4);
+      ctx.shadowColor = s.pulse.accent;
+      ctx.shadowBlur = 12;
+      rect(ctx, -12, -14, 24, 28, 4, '#2c396b', s.pulse.accent, 2);
+      rect(ctx, -7, -9, 14, 18, 2, null, '#f2dca5', 1.2);
+      ellipse(ctx, 0, 0, 2.5, 2.5, '#f2dca5');
     } else {
       const accent = s.pulse.accent;
       const scale = s.pulse.halfWidth / 28;
@@ -1746,7 +1889,7 @@ function createRenderer(canvas) {
       const alpha = ring.life / .33;
       ctx.save();
       ctx.globalAlpha = alpha;
-      if (ring.type === 'split' || ring.type === 'leap') {
+      if (ring.type === 'split' || ring.type === 'leap' || ring.type === 'wind-land') {
         drawSweep(ring, 1 - alpha);
         ctx.restore();
         continue;
@@ -1786,6 +1929,19 @@ function createRenderer(canvas) {
     ctx.shadowColor = ring.color;
     ctx.shadowBlur = 13;
     ctx.lineWidth = 4;
+    if (ring.type === 'wind-land') {
+      ctx.translate(ring.x, ring.y);
+      ctx.scale(ring.dir, 1);
+      const reach = ring.radius * (.6 + .4 * progress);
+      ctx.beginPath();
+      ctx.moveTo(-18, 0);
+      ctx.quadraticCurveTo(reach * .76, 10, reach, -36 * (1 - progress) - 6);
+      ctx.quadraticCurveTo(reach * .62, -14, -18, 0);
+      ctx.fillStyle = ring.color;
+      ctx.fill();
+      line(ctx, 0, 4, reach * .87, 1, '#ecfff9', 2);
+      return;
+    }
     if (ring.type === 'split') {
       const radius = splitRadius * (.4 + progress * .6);
       for (const side of [-1, 1]) {
@@ -1806,7 +1962,7 @@ function createRenderer(canvas) {
     }
   }
   return { draw, drawPortrait, effects, reset: () => { particles.length = 0; blastRings.length = 0; shake = 0; },
-    assets: [idle, actions, dyl, ljw, s, zyz, hbb, lyf, ch, zw, xds, l, yj, ztc] };
+    assets: [...new Set(Object.values(characterArt).flatMap(({ idle, actions }) => [idle, actions]))] };
 }
 
 </script>
@@ -1831,7 +1987,7 @@ const defaults = [
   ['KeyF', 'KeyH', 'KeyT', 'KeyG', 'KeyC', 'KeyV', 'KeyB', 'KeyN'],
   ['KeyI', 'KeyL', 'KeyO', 'KeyP', 'Digit7', 'Digit8', 'Digit9', 'Digit0'],
 ];
-const defaultCharacters = ['l', 'yj', 'xds', 'rph'];
+const defaultCharacters = ['cz', 'yj', 'xds', 'rph'];
 const fallbacks = [[1, 4, 'Comma'], [1, 5, 'Period'], [1, 6, 'Slash']];
 const symbolNames = {
   ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Space: '空格',
@@ -1910,7 +2066,7 @@ function createRoster() {
     renderer.drawPortrait(id, portrait);
     return card;
   });
-  gallery.style.setProperty('--roster-count', Math.min(7, Math.ceil(cards.length / 2)));
+  gallery.style.setProperty('--roster-count', Math.ceil(cards.length / Math.ceil(cards.length / 8)));
   gallery.replaceChildren(...cards);
 }
 
@@ -2056,7 +2212,6 @@ function keyboardInput(id) {
     jump: pressed.has(keys[2]), up: held.has(keys[2]) || pressed.has(keys[2]), drop: pressed.has(keys[3]),
     attack: pressed.has(keys[4]) || alt(4, pressed),
     skill: pressed.has(keys[5]) || alt(5, pressed),
-    skillHeld: held.has(keys[5]) || alt(5, held),
     guard: held.has(keys[6]) || alt(6, held),
     item: pressed.has(keys[7]),
   };
@@ -2095,8 +2250,7 @@ function sampleControls() {
     if (!control.startsWith('pad')) return {};
     const index = Number(control.slice(3));
     const pad = padHeld.get(index);
-    return { move: pad?.move || 0, guard: pad?.guard || false, up: pad?.up || false,
-      skillHeld: pad?.skill || false, ...padPressed.get(index) };
+    return { move: pad?.move || 0, guard: pad?.guard || false, up: pad?.up || false, ...padPressed.get(index) };
   });
 }
 
@@ -2118,18 +2272,26 @@ function playEffects(events) {
     rocket: [190, 610, .21, .075, 'sawtooth'], blast: [120, 34, .31, .13, 'square'],
     uppercut: [180, 490, .17, .068, 'triangle'],
     flower: [310, 730, .20, .06, 'triangle'], vortex: [240, 68, .24, .08, 'triangle'],
-    droplet: [860, 590, .065, .033, 'sine'], resonance: [370, 155, .24, .079, 'triangle'],
+    crescent: [250, 1050, .16, .064, 'triangle'], roar: [370, 155, .24, .079, 'triangle'],
+    seal: [720, 490, .14, .055, 'triangle'],
     flash: [940, 420, .17, .064, 'triangle'],
     pickup: [510, 980, .11, .054, 'sine'], item: [485, 275, .13, .046, 'triangle'],
     'item-blast': [100, 28, .35, .15, 'square'],
     teleport: [330, 1060, .14, .055, 'sine'], toss: [390, 170, .15, .049, 'triangle'],
     split: [520, 175, .14, .08, 'triangle'], leap: [220, 860, .19, .06, 'sine'],
+    'wind-dive': [960, 270, .16, .05, 'triangle'], 'wind-land': [255, 65, .22, .075, 'triangle'],
+    quake: [145, 49, .20, .08, 'triangle'],
     'heavy-swing': [290, 76, .15, .07, 'triangle'],
     counter: [410, 760, .17, .07, 'triangle'],
     thunder: [740, 110, .24, .08, 'triangle'],
   };
-  for (const { type } of events) {
+  const playedVolleys = new Set();
+  for (const { type, volley } of events) {
     if (!sounds[type]) continue;
+    if (volley) {
+      if (playedVolleys.has(volley)) continue;
+      playedVolleys.add(volley);
+    }
     const [start, end, length, volume, wave] = sounds[type];
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();
@@ -2153,12 +2315,12 @@ function createHud() {
     const root = document.createElement('div');
     root.className = 'hud-card';
     root.style.setProperty('--slot', colors[p.id]);
-    root.innerHTML = '<div class="hud-row"><strong></strong><span></span></div><div class="hud-row"><b class="damage"></b><span></span></div><div class="meter" title="普通技能冷却" aria-hidden="true"><i></i></div><div class="hud-row combat-stats"><span></span><span class="item-state"></span><span class="roar-state" hidden></span><span class="rocket-state"></span></div>';
-    const [label, control, damage, stocks, energy, hits, item, roar, rocket] = root.querySelectorAll('strong, span, b, i');
+    root.innerHTML = '<div class="hud-row"><strong></strong><span></span></div><div class="hud-row"><b class="damage"></b><span></span></div><div class="meter" title="普通技能冷却" aria-hidden="true"><i></i></div><div class="hud-row combat-stats"><span></span><span class="item-state"></span><span class="roar-state" hidden></span><span class="follow-up-state" hidden>可接落地斩</span><span class="rocket-state"></span></div>';
+    const [label, control, damage, stocks, energy, hits, item, roar, followUp, rocket] = root.querySelectorAll('strong, span, b, i');
     label.textContent = playerName(p.id) + ' ' + p.data.name;
     control.textContent = (p.cpu ? '电脑 · ' + p.cpu.label : '玩家') + (match.teams ? ' · ' + nameTeam(p.team) : '');
     parent.append(root);
-    return { root, damage, stocks, energy, hits, item, roar, rocket };
+    return { root, damage, stocks, energy, hits, item, roar, followUp, rocket };
   });
 }
 
@@ -2166,7 +2328,7 @@ function updateHud() {
   const left = Math.ceil(Math.max(0, maxTime - match.time));
   byId('timer').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
   match.fighters.forEach((p, index) => {
-    const { root, damage, stocks, energy, hits, item, roar, rocket } = hud[index];
+    const { root, damage, stocks, energy, hits, item, roar, followUp, rocket } = hud[index];
     root.dataset.out = !p.lives;
     damage.textContent = p.lives ? p.damage + '%' : '出局';
     stocks.textContent = p.lives + ' 命';
@@ -2179,6 +2341,7 @@ function updateHud() {
     item.dataset.kind = p.item || '';
     roar.hidden = !p.lives || p.roar <= 0;
     if (!roar.hidden) roar.textContent = '狮吼 ' + Math.ceil(p.roar) + ' 秒';
+    followUp.hidden = !p.lives || !match.canWindDive(p) || p.stun > 0;
     rocket.textContent = !p.lives ? '' : p.rocket > 0 ? 'RPG ' + Math.ceil(p.rocket) + ' 秒' : 'RPG 就绪';
     rocket.dataset.ready = p.lives > 0 && p.rocket <= 0;
   });
